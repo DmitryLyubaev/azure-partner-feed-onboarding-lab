@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.env
+local.settings.json
+*.db
+*.db-shm
+*.db-wal
+TestResults/

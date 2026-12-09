@@ -1,0 +1,50 @@
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Review the emulator and SQL Server terms}
+      MSSQL_SA_PASSWORD: ${EMULATOR_SQL_PASSWORD:?Set a disposable local password}
+      MSSQL_PID: Developer
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 35
+  broker:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.0
+    volumes:
+      - ./emulator/config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA}
+      SQL_SERVER: sql
+      MSSQL_SA_PASSWORD: ${EMULATOR_SQL_PASSWORD}
+      SQL_WAIT_INTERVAL: "5"
+      EMULATOR_HTTP_PORT: "5300"
+    ports:
+      - "127.0.0.1:15679:5672"
+      - "127.0.0.1:15309:5300"
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+    command: ["azurite", "--blobHost", "0.0.0.0", "--queueHost", "0.0.0.0", "--tableHost", "0.0.0.0", "--skipApiVersionCheck"]
+  worker:
+    build: worker
+    depends_on:
+      - azurite
+      - broker
+    environment:
+      AzureWebJobsStorage: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://azurite
+      FUNCTIONS_WORKER_RUNTIME: dotnet-isolated
+      AzureWebJobsScriptRoot: /home/site/wwwroot
+      AzureFunctionsJobHost__Logging__Console__IsEnabled: 'true'
+      InventoryBus: Endpoint=sb://broker;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;
+      StockDb: /data/stock.db
+    volumes:
+      - stock:/data
+    ports:
+      - "127.0.0.1:18063:80"
+
+volumes:
+  stock:
