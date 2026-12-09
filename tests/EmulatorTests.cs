@@ -56,6 +56,7 @@ public sealed class EmulatorTests(ITestOutputHelper output)
         var receipt = (await accepted.Content.ReadFromJsonAsync<Receipt>(Cancellation))!;
         Assert.True(Guid.TryParseExact(receipt.TrackingId, "N", out _));
         var id = receipt.TrackingId;
+        output.WriteLine($"Submission: HTTP {(int)accepted.StatusCode}, tracking ID {id}.");
         var deadPath = "/api/support/deadletters/" + id;
         var statePath = "/api/support/updates/" + id;
         var dead = await Eventually<DeadLetter>(http, deadPath, _ => true);
@@ -65,7 +66,7 @@ public sealed class EmulatorTests(ITestOutputHelper output)
         var before = await Eventually<StockState>(http, statePath, state => state.HandledCount == 1);
         Assert.Equal(0, before.Stock);
         Assert.Equal(0, before.AppliedUpdateCount);
-        output.WriteLine("WEST-02: WAREHOUSE_MAPPING_MISSING; stock 0, applied updates 0.");
+        output.WriteLine($"Dead letter: tracking ID {dead.TrackingId}, {dead.WarehouseCode}, {dead.Reason}; stock {before.Stock}, applied updates {before.AppliedUpdateCount}.");
 
         using var mapped = await http.PutAsJsonAsync("/api/support/mappings/WEST-02",
             new { destination = "DEPOT-WEST" }, Cancellation);

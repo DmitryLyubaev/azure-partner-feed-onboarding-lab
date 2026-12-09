@@ -8,7 +8,7 @@ dotnet test --project tests/Feed.Tests.csproj --configuration Release --output D
 ```
 
 1. **0:00-0:25.** Show the trigger probe. A unique unmapped update goes through the real Functions trigger and appears in the emulator's dead-letter subqueue. The test verifies the settlement and reason.
-2. **0:25-0:55.** The supplier submits five units of `SKU-100` for `WEST-02`. The API returns HTTP 202 with a tracking ID. Support looks up that ID and sees `WAREHOUSE_MAPPING_MISSING`. Stock and the applied-update count are both zero.
+2. **0:25-0:55.** The supplier submits five units of `SKU-100` for `WEST-02`. Compare the tracking ID printed on the HTTP 202 receipt with the ID printed on the dead-letter result. The reason is `WAREHOUSE_MAPPING_MISSING`. Stock and the applied-update count are both zero.
 3. **0:55-1:30.** Support maps `WEST-02` to `DEPOT-WEST` and replays the message with the same tracking ID. The original dead letter is settled. Stock is now five and the applied-update count is one.
 4. **1:30-2:00.** The test sends a duplicate through the emulator with a new broker message ID and the same tracking ID. The worker handles a third delivery. Stock stays at five and the applied-update count stays at one.
 
